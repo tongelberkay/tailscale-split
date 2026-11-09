@@ -39,17 +39,18 @@ func Launch(exe, proxyURL string, extra ...string) error {
 	if err == nil {
 		return nil
 	}
-	// Store apps under WindowsApps cannot be started by their real path, but
-	// many register an execution alias that can, and that keeps our
-	// environment and arguments.
+	// Store apps under WindowsApps usually can't be started by their real
+	// path, but many register an execution alias that can, and that keeps
+	// our environment and arguments.
 	if packaged {
-		alias := filepath.Join(os.Getenv("LOCALAPPDATA"), "Microsoft", "WindowsApps", filepath.Base(exe))
-		if _, serr := os.Stat(alias); serr == nil {
-			if aerr := start(alias); aerr == nil {
-				return nil
-			}
+		alias := aliasFor(exe)
+		if alias == "" {
+			return fmt.Errorf("%s is a Microsoft Store app without an app execution alias, so Windows does not allow starting it with proxy settings: %w", filepath.Base(exe), err)
 		}
-		return fmt.Errorf("%s is a Microsoft Store app and Windows does not allow starting it with proxy settings (no app alias found): %w", filepath.Base(exe), err)
+		if aerr := start(alias); aerr != nil {
+			return fmt.Errorf("start %s through its alias %s: %w", filepath.Base(exe), filepath.Base(alias), aerr)
+		}
+		return nil
 	}
 	return err
 }
